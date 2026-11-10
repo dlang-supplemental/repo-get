@@ -13,3 +13,4 @@ __standard_library_docs/
 *.pdb
 *.exp
 repo-get.lib
+!/README.md
