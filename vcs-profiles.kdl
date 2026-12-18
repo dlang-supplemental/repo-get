@@ -1,13 +1,13 @@
 vcs "git" {
-    matcher r"\.git$" r"^git\+"
+    matcher #"\.git$"# #"^git\+"#
     check "git" "--version"
     clone "git" "clone" "--depth" "1" "$URL" "$PATH"
     pull "git" "-p" "$PATH" "pull"
-    status "git" "-C" "$PATH" "status" "--short" 
+    status "git" "-C" "$PATH" "status" "--short"
 }
 
 vcs "svn" {
-    matcher r"^svn://" r"/svn/"
+    matcher #"^svn://"# #"/svn/"#
     check "svn" "--version"
     clone "svn" "checkout" "$URL" "$PATH"
     pull "svn" "update" "$PATH"
@@ -15,7 +15,7 @@ vcs "svn" {
 }
 
 vcs "hg" {
-    matcher r"^hg\+" r"/hg/"
+    matcher #"^hg\+"# #"/hg/"#
     check "hg" "--version"
     clone "hg" "clone" "$URL" "$PATH"
     pull "hg" "pull" "-u" "-R" "$PATH"
@@ -23,7 +23,7 @@ vcs "hg" {
 }
 
 vcs "jj" {
-    matcher r"^jj\+"
+    matcher #"^jj\+"#
     check "jj" "--version"
     clone "jj" "git" "clone" "$URL" "$PATH"
     pull "jj" "git" "fetch" "--repository" "$PATH"
@@ -31,7 +31,7 @@ vcs "jj" {
 }
 
 vcs "darcs" {
-    matcher r"^darcs\+"
+    matcher #"^darcs\+"#
     check "darcs" "--version"
     clone "darcs" "get" "$URL" "$PATH"
     pull "darcs" "pull" "--repodir" "$PATH"
@@ -39,7 +39,7 @@ vcs "darcs" {
 }
 
 vcs "fossil" {
-    matcher r"\.fossil$" r"^fossil\+"
+    matcher #"\.fossil$"# #"^fossil\+"#
     check "fossil" "version"
     clone "fossil" "clone" "$URL" "$PATH.fossil"
     open "fossil" "open" "$PATH.fossil" "--workdir" "$PATH"
@@ -48,7 +48,7 @@ vcs "fossil" {
 }
 
 vcs "bazaar" {
-    matcher r"^bzr\+" r"^lp:"
+    matcher #"^bzr\+"# #"^lp:"#
     check "bzr" "--version"
     clone "bzr" "branch" "$URL" "$PATH"
     pull "bzr" "pull" "--directory" "$PATH"
@@ -56,7 +56,7 @@ vcs "bazaar" {
 }
 
 vcs "cvs" {
-    matcher r"^:pserver:" r"^cvs\+"
+    matcher #"^:pserver:"# #"^cvs\+"#
     check "cvs" "--version"
     clone "cvs" "-d" "$URL" "checkout" "-d" "$PATH" "."
     pull "cvs" "update" "$PATH"
@@ -64,7 +64,7 @@ vcs "cvs" {
 }
 
 vcs "p4" {
-    matcher r"^p4:" r"//depot/"
+    matcher #"^p4:"# #"//depot/"#
     check "p4" "-V"
     clone "p4" "sync" "$URL/..."
     pull "p4" "sync" "$PATH/..."

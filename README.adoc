@@ -50,15 +50,15 @@ toc::[]
 
 == About The Project
 
-`repo-get` picks a version-control backend from URL patterns and runs clone, pull, and status using declarative https://sdlang.org/[SDL] profiles.
-Default definitions live in `vcs-profiles.sdl`; an optional user cache under `~/.dlang-supplemental/repo-get/` can overlay or refresh profiles from this repo's `main` branch.
+`repo-get` picks a version-control backend from URL patterns and runs clone, pull, and status using declarative https://kdl.dev/[KDL] profiles.
+Default definitions live in `vcs-profiles.kdl`; an optional user cache under `~/.dlang-supplemental/repo-get/` can overlay or refresh profiles from this repo's `main` branch.
 
 === Features
 
-* SDL-defined VCS profiles (git, Subversion, Mercurial, Jujutsu, Darcs, Fossil, Bazaar, CVS, Perforce-style URLs in the bundled set)
+* KDL-defined VCS profiles (git, Subversion, Mercurial, Jujutsu, Darcs, Fossil, Bazaar, CVS, Perforce-style URLs in the bundled set)
 * `VCSProvider` interface: clone, pull, status, availability checks
-* Thin forge metadata profiles (`forge-profiles.sdl` / `getForge`) — host URL patterns and label only; sync engines stay in consumers (for example issues-browser)
-* Bootstrap HTTP downloads resolved through https://github.com/AMDphreak/libequivalence[libequivalence] rules in `bootstrap.sdl`
+* Thin forge metadata profiles (`forge-profiles.kdl` / `getForge`) — host URL patterns and label only; sync engines stay in consumers (for example issues-browser)
+* Bootstrap HTTP downloads resolved through declarative rules in `bootstrap.kdl`
 * Platform facts (`repoget.platform`) for matcher rules on Windows, Linux, and macOS
 
 === Scope (keep it thin)
@@ -89,7 +89,7 @@ Primary entry points:
 
 * `getProvider(string url)` — resolve a `VCSProvider` from a URL
 * `getManager()` / `ProfileManager` — load profiles, optional remote refresh
-* `getForge(string hostOrUrl)` / `ForgeProfileManager` — resolve forge metadata profiles (`forge-profiles.sdl`) for issues/PRs/discussions CLI templates (consumed by tools such as https://github.com/dev-centr/issues-browser[issues-browser]; this library does not run the sync engine)
+* `getForge(string hostOrUrl)` / `ForgeProfileManager` — resolve forge metadata profiles (`forge-profiles.kdl`) for issues/PRs/discussions CLI templates (consumed by tools such as https://github.com/dev-centr/issues-browser[issues-browser]; this library does not run the sync engine)
 * `BootstrapDownloader.download` — fetch a file using curl, wget, or PowerShell per bootstrap rules
 
 === Configuration

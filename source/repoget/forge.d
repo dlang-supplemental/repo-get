@@ -7,9 +7,9 @@ import std.algorithm;
 import std.regex;
 import std.process;
 import std.stdio;
-import sdlang;
+import kdl;
 
-/// SDL-backed forge metadata profile (issues/PRs/discussions tooling).
+/// KDL-backed forge metadata profile (issues/PRs/discussions tooling).
 struct ForgeProfile {
 	string name;
 	string[] matchers;
@@ -24,50 +24,55 @@ struct ForgeProfile {
 
 private string forgeCachePath() {
 	string home = environment.get("HOME", environment.get("USERPROFILE", "."));
-	return buildPath(home, ".dlang-supplemental", "repo-get", "forge-profiles.sdl");
+	return buildPath(home, ".dlang-supplemental", "repo-get", "forge-profiles.kdl");
 }
 
 class ForgeProfileManager {
 	private ForgeProfile[string] profiles;
-	private static const string DEFAULT_SDL = import("forge-profiles.sdl");
+	private static const string DEFAULT_KDL = import("forge-profiles.kdl");
 
 	this() {
 		loadAll();
 	}
 
 	void loadAll() {
-		parseSdl(DEFAULT_SDL);
+		parseKdlProfiles(DEFAULT_KDL);
 		auto cache = forgeCachePath();
 		if (exists(cache)) {
-			try { parseSdl(readText(cache)); } catch (Exception e) {
+			try { parseKdlProfiles(readText(cache)); } catch (Exception e) {
 				writeln("Warning: Failed to parse cached forge profiles: ", e.msg);
 			}
 		}
 	}
 
-	private void parseSdl(string content) {
-		Tag root = parseSource(content);
-		foreach (tag; root.tags) {
-			if (tag.name != "forge") continue;
+	private void parseKdlProfiles(string content) {
+		auto doc = parseKdl(content);
+		foreach (ref node; doc.nodes) {
+			if (node.name != "forge" || node.arguments.length == 0) continue;
 			ForgeProfile p;
-			p.name = tag.values[0].get!string;
-			foreach (t; tag.tags) {
+			p.name = node.arguments[0].asString;
+			foreach (ref child; node.children) {
 				string[] vals;
-				foreach (v; t.values) vals ~= v.get!string;
-				if (t.name == "matcher") p.matchers = vals;
-				else if (t.name == "cli" && vals.length) p.cli = vals[0];
-				else if (t.name == "check") p.checkCmd = vals;
-				else if (t.name == "list-issues") p.listIssuesCmd = vals;
-				else if (t.name == "list-prs") p.listPrsCmd = vals;
-				else if (t.name == "graphql" && t.values.length) {
-					try { p.graphql = t.values[0].get!bool; }
-					catch (Exception) { p.graphql = vals.length && vals[0] == "true"; }
-				} else if (t.name == "rate_limit") {
-					foreach (rl; t.tags) {
-						if (rl.name == "min_interval_ms" && rl.values.length)
-							p.minIntervalMs = cast(int) rl.values[0].get!long;
-						else if (rl.name == "on_429_backoff_s" && rl.values.length)
-							p.on429BackoffS = cast(int) rl.values[0].get!long;
+				foreach (ref arg; child.arguments) {
+					if (arg.kind == KdlValueKind.string_)
+						vals ~= arg.asString;
+				}
+				if (child.name == "matcher") p.matchers = vals;
+				else if (child.name == "cli" && vals.length) p.cli = vals[0];
+				else if (child.name == "check") p.checkCmd = vals;
+				else if (child.name == "list-issues") p.listIssuesCmd = vals;
+				else if (child.name == "list-prs") p.listPrsCmd = vals;
+				else if (child.name == "graphql" && child.arguments.length) {
+					if (child.arguments[0].kind == KdlValueKind.bool_)
+						p.graphql = child.arguments[0].asBool;
+					else
+						p.graphql = vals.length && vals[0] == "true";
+				} else if (child.name == "rate_limit") {
+					foreach (ref rl; child.children) {
+						if (rl.name == "min_interval_ms" && rl.arguments.length)
+							p.minIntervalMs = cast(int) rl.arguments[0].asInt;
+						else if (rl.name == "on_429_backoff_s" && rl.arguments.length)
+							p.on429BackoffS = cast(int) rl.arguments[0].asInt;
 					}
 				}
 			}

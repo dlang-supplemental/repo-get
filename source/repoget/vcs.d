@@ -8,15 +8,44 @@ import std.path;
 import std.algorithm;
 import std.regex;
 import std.container;
-import sdlang;
+import kdl;
 
-// Equivalence Engine Core
-import equivalence.engine;
-import equivalence.path;
 import repoget.platform;
 
+private struct BootstrapRule {
+    string type;
+    string target;
+    string replacement;
+}
+
+private BootstrapRule[] parseBootstrapRules(string content) {
+    BootstrapRule[] rules;
+    auto doc = parseKdl(content);
+    foreach (ref node; doc.nodes) {
+        if (node.name != "ruleset" && node.name != "rule")
+            continue;
+        void collectFrom(const ref KdlNode container) {
+            foreach (ref child; container.children) {
+                if (child.name == "rule") {
+                    collectFrom(child);
+                    continue;
+                }
+                if (child.name == "replace" && child.arguments.length >= 2) {
+                    BootstrapRule r;
+                    r.type = child.name;
+                    r.target = child.arguments[0].asString;
+                    r.replacement = child.arguments[1].asString;
+                    rules ~= r;
+                }
+            }
+        }
+        collectFrom(node);
+    }
+    return rules;
+}
+
 /**
- * Metadata for a VCS Profile defined in SDL
+ * Metadata for a VCS Profile defined in KDL
  */
 struct VCSProfile {
     string name;
@@ -87,21 +116,15 @@ class GenericVCSProvider : VCSProvider {
      * Attempt to install the provider using platform-specific rules
      */
     void install() {
-        // Use libequivalence to resolve 'install-vcs' intent
-        auto engine = new RuleEngine();
-        engine.parseRules(import("bootstrap.sdl"));
-        
+        auto rules = parseBootstrapRules(import("bootstrap.kdl"));
+
         auto facts = getPlatformFacts();
         // Resolve intent: install-<vcs-name>
         string intent = "install-" ~ profile.name.toLower;
-        
+
         // Match rules based on facts
-        // Simple implementation: iterate rules and check matchers
-        foreach(rule; engine.rules) {
-             // In a full implementation, we'd use intent resolution.
-             // For bootstrap, we'll look for replace rules that match the intent name.
+        foreach (rule; rules) {
              if (rule.type == "replace" && rule.target.startsWith(intent)) {
-                 // Check if it's executable
                  auto cmdParts = rule.replacement.split(" ");
                  writeln("Executing installation: ", rule.replacement);
                  auto pid = spawnProcess(cmdParts);
@@ -139,11 +162,10 @@ interface VCSProvider {
  */
 class BootstrapDownloader {
     static void download(string url, string path) {
-        auto engine = new RuleEngine();
-        engine.parseRules(import("bootstrap.sdl"));
-        
+        auto rules = parseBootstrapRules(import("bootstrap.kdl"));
+
         // Find a downloader that works
-        foreach (rule; engine.rules) {
+        foreach (rule; rules) {
             if (rule.type == "replace" && rule.target.startsWith("download-url")) {
                 auto cmdStr = rule.replacement.replace("$URL", url).replace("$PATH", path);
                 auto cmdParts = cmdStr.split(" ");
@@ -165,7 +187,7 @@ class BootstrapDownloader {
 
 private string profileCachePath() {
     string home = environment.get("HOME", environment.get("USERPROFILE", "."));
-    return buildPath(home, ".dlang-supplemental", "repo-get", "vcs-profiles.sdl");
+    return buildPath(home, ".dlang-supplemental", "repo-get", "vcs-profiles.kdl");
 }
 
 /**
@@ -173,7 +195,7 @@ private string profileCachePath() {
  */
 class ProfileManager {
     private VCSProfile[string] profiles;
-    private static const string DEFAULT_SDL = import("vcs-profiles.sdl");
+    private static const string DEFAULT_KDL = import("vcs-profiles.kdl");
     private string cachePath;
 
     this() {
@@ -183,28 +205,28 @@ class ProfileManager {
 
     void loadAll() {
         // 1. Load built-in
-        parseSdl(DEFAULT_SDL);
+        parseKdlProfiles(DEFAULT_KDL);
 
         // 2. Load from cache (overlay)
         if (exists(cachePath)) {
-            try { parseSdl(readText(cachePath)); } catch (Exception e) { 
+            try { parseKdlProfiles(readText(cachePath)); } catch (Exception e) {
                 writeln("Warning: Failed to parse cached profiles: ", e.msg);
             }
         }
     }
 
     void updateFromRemote() {
-        string url = "https://raw.githubusercontent.com/dlang-supplemental/repo-get/main/vcs-profiles.sdl";
+        string url = "https://raw.githubusercontent.com/dlang-supplemental/repo-get/main/vcs-profiles.kdl";
         try {
             string tmpPath = cachePath ~ ".tmp";
             BootstrapDownloader.download(url, tmpPath);
-            
+
             auto content = readText(tmpPath);
             if (content.canFind("vcs")) {
                 string d = dirName(cachePath);
                 if (!exists(d)) mkdirRecurse(d);
                 std.file.rename(tmpPath, cachePath);
-                parseSdl(content);
+                parseKdlProfiles(content);
                 writeln("Updated VCS profiles from GitHub.");
             }
         } catch (Exception e) {
@@ -212,27 +234,28 @@ class ProfileManager {
         }
     }
 
-    private void parseSdl(string content) {
-        Tag root = parseSource(content);
-        foreach (tag; root.tags) {
-            if (tag.name == "vcs") {
-                VCSProfile p;
-                p.name = tag.values[0].get!string;
-                
-                foreach (t; tag.tags) {
-                    string[] vals;
-                    foreach (v; t.values) vals ~= v.get!string;
+    private void parseKdlProfiles(string content) {
+        auto doc = parseKdl(content);
+        foreach (ref node; doc.nodes) {
+            if (node.name != "vcs" || node.arguments.length == 0)
+                continue;
+            VCSProfile p;
+            p.name = node.arguments[0].asString;
 
-                    if (t.name == "matcher") p.matchers = vals;
-                    else if (t.name == "check") p.checkCmd = vals;
-                    else if (t.name == "clone") p.cloneCmd = vals;
-                    else if (t.name == "pull") p.pullCmd = vals;
-                    else if (t.name == "status") p.statusCmd = vals;
-                    else if (t.name == "open") p.openCmd = vals;
-                    else if (t.name == "install") p.installCmd = vals;
-                }
-                profiles[p.name] = p;
+            foreach (ref child; node.children) {
+                string[] vals;
+                foreach (ref arg; child.arguments)
+                    vals ~= arg.asString;
+
+                if (child.name == "matcher") p.matchers = vals;
+                else if (child.name == "check") p.checkCmd = vals;
+                else if (child.name == "clone") p.cloneCmd = vals;
+                else if (child.name == "pull") p.pullCmd = vals;
+                else if (child.name == "status") p.statusCmd = vals;
+                else if (child.name == "open") p.openCmd = vals;
+                else if (child.name == "install") p.installCmd = vals;
             }
+            profiles[p.name] = p;
         }
     }
 

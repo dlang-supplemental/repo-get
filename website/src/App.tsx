@@ -8,9 +8,9 @@ import { applyTheme, readStoredTheme } from "~/lib/theme"
 applyTheme(readStoredTheme())
 
 const features = [
-  "SDL-defined VCS profiles (git, svn, hg, jj, darcs, fossil, bzr, cvs, Perforce-style URLs)",
+  "KDL-defined VCS profiles (git, svn, hg, jj, darcs, fossil, bzr, cvs, Perforce-style URLs)",
   "VCSProvider interface: clone, pull, status, availability checks",
-  "Bootstrap downloads via libequivalence rules in bootstrap.sdl",
+  "Bootstrap downloads via declarative rules in bootstrap.kdl",
   "Platform facts for matcher rules on Windows, Linux, and macOS"
 ]
 
